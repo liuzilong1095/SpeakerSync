@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Test
+        run: dotnet test tests/SpeakerSync.Tests/SpeakerSync.Tests.csproj -c Release --nologo
+
+      - name: Publish single-file exe
+        run: dotnet publish src/SpeakerSync.App/SpeakerSync.App.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish --nologo
+
+      - name: Upload release asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "声聚 SpeakerSync $tag" --generate-notes
+          gh release upload "$tag" publish/SpeakerSync.exe --clobber
