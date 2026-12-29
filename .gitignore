@@ -1,0 +1,24 @@
+# .NET 构建产物
+bin/
+obj/
+publish/
+TestResults/
+*.user
+*.suo
+*.userprefs
+.vs/
+.idea/
+.vscode/
+*.nupkg
+*.snupkg
+*.log
+*.pdb
+*.cache
+
+# 冒烟工具测试音频（可用任意 WAV 代替，或按 README 生成）
+tools/SpeakerSync.Smoke/assets/
+
+# 系统文件
+Thumbs.db
+Desktop.ini
+.DS_Store

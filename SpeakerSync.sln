@@ -1,0 +1,52 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{B963A836-4804-4713-99BC-BEF64B036AC7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SpeakerSync.Core", "src\SpeakerSync.Core\SpeakerSync.Core.csproj", "{22811AF0-E3D2-4DD7-A041-983A88157BBA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SpeakerSync.App", "src\SpeakerSync.App\SpeakerSync.App.csproj", "{B64DA333-D8DF-45A9-BDDE-941DFD4B603A}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{F63DC244-420D-4F14-BDD2-E9A225F1AD6E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SpeakerSync.Tests", "tests\SpeakerSync.Tests\SpeakerSync.Tests.csproj", "{7D630407-B9F1-478A-B40C-82F7DD4198F6}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{2ABBA0D8-C2F9-4599-8D9C-C72C214592B2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SpeakerSync.Smoke", "tools\SpeakerSync.Smoke\SpeakerSync.Smoke.csproj", "{D0F61FF7-49D5-4A53-8937-FC2E816F5EA0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{22811AF0-E3D2-4DD7-A041-983A88157BBA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{22811AF0-E3D2-4DD7-A041-983A88157BBA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{22811AF0-E3D2-4DD7-A041-983A88157BBA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{22811AF0-E3D2-4DD7-A041-983A88157BBA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B64DA333-D8DF-45A9-BDDE-941DFD4B603A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B64DA333-D8DF-45A9-BDDE-941DFD4B603A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B64DA333-D8DF-45A9-BDDE-941DFD4B603A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B64DA333-D8DF-45A9-BDDE-941DFD4B603A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7D630407-B9F1-478A-B40C-82F7DD4198F6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7D630407-B9F1-478A-B40C-82F7DD4198F6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7D630407-B9F1-478A-B40C-82F7DD4198F6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7D630407-B9F1-478A-B40C-82F7DD4198F6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D0F61FF7-49D5-4A53-8937-FC2E816F5EA0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D0F61FF7-49D5-4A53-8937-FC2E816F5EA0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D0F61FF7-49D5-4A53-8937-FC2E816F5EA0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D0F61FF7-49D5-4A53-8937-FC2E816F5EA0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{22811AF0-E3D2-4DD7-A041-983A88157BBA} = {B963A836-4804-4713-99BC-BEF64B036AC7}
+		{B64DA333-D8DF-45A9-BDDE-941DFD4B603A} = {B963A836-4804-4713-99BC-BEF64B036AC7}
+		{7D630407-B9F1-478A-B40C-82F7DD4198F6} = {F63DC244-420D-4F14-BDD2-E9A225F1AD6E}
+		{D0F61FF7-49D5-4A53-8937-FC2E816F5EA0} = {2ABBA0D8-C2F9-4599-8D9C-C72C214592B2}
+	EndGlobalSection
+EndGlobal
