@@ -1,5 +1,9 @@
 # 声聚 SpeakerSync · 多扬声器同步播放器
 
+[![CI](https://github.com/liuzilong1095/SpeakerSync/actions/workflows/ci.yml/badge.svg)](https://github.com/liuzilong1095/SpeakerSync/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/liuzilong1095/SpeakerSync)](https://github.com/liuzilong1095/SpeakerSync/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-58e3c1.svg)](LICENSE)
+
 自动识别当前设备已连接的所有扬声器，把同一份音频同步输出到全部已选扬声器上同时发声。支持播放过程中扬声器热插拔、逐设备延迟补偿、时钟漂移校正与**声道输出分配（立体声 / 左声道 / 右声道 / 单声道）**，不用 Windows 的「立体声混音」，也不依赖任何外部混音器驱动。
 
 ![声聚 SpeakerSync 界面](docs/screenshot.png)
