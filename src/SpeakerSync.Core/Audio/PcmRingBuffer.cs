@@ -43,7 +43,7 @@ public sealed class PcmRingBuffer
     {
         if (frames <= 0) return 0;
         if (data.Length < frames * PcmFormat.Channels)
-            throw new ArgumentException("数据长度不足。", nameof(data));
+            throw new ArgumentException(Localization.Loc.ErrDataTooShort, nameof(data));
 
         lock (_sync)
         {
@@ -108,7 +108,7 @@ public sealed class PcmRingBuffer
     {
         if (frames <= 0) return 0;
         if (destination.Length < frames * PcmFormat.Channels)
-            throw new ArgumentException("目标缓冲区长度不足。", nameof(destination));
+            throw new ArgumentException(Localization.Loc.ErrDestinationTooSmall, nameof(destination));
 
         lock (_sync)
         {

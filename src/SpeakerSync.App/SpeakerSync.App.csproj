@@ -14,9 +14,9 @@
     <Product>声聚 SpeakerSync</Product>
     <AssemblyTitle>声聚 SpeakerSync · 多扬声器同步播放器</AssemblyTitle>
     <Description>自动识别已连接扬声器，并将音频同步输出到全部扬声器的 Windows 桌面工具</Description>
-    <Version>1.0.0</Version>
-    <FileVersion>1.0.0.0</FileVersion>
-    <InformationalVersion>1.0.0</InformationalVersion>
+    <Version>1.1.0</Version>
+    <FileVersion>1.1.0.0</FileVersion>
+    <InformationalVersion>1.1.0</InformationalVersion>
     <Copyright>SpeakerSync</Copyright>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>

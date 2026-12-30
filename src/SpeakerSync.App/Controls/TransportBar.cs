@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using SpeakerSync.Core.Localization;
 using SpeakerSync.Core.Sync;
 using PlaybackState = SpeakerSync.Core.Sync.PlaybackState;
 
@@ -172,11 +173,11 @@ internal sealed class TransportBar : DpiControl
         {
             string totalText = "/ " + FormatTime(_totalSeconds.Value);
             Theme.DrawText(g, totalText, Theme.Font(11.6f), new RectangleF(140f + curW + 6f, 26f, 80f, 24f), Theme.TextMuted);
-            Theme.DrawText(g, "播放进度", Theme.Font(10.4f), new RectangleF(141f, 50f, 100f, 16f), Theme.TextFaint);
+            Theme.DrawText(g, Loc.ProgressLabel, Theme.Font(10.4f), new RectangleF(141f, 50f, 100f, 16f), Theme.TextFaint);
         }
         else
         {
-            Theme.DrawText(g, _isLive ? "LIVE · 实时" : "持续播放", Theme.Font(10.6f, FontStyle.Bold), new RectangleF(141f, 50f, 120f, 16f),
+            Theme.DrawText(g, _isLive ? Loc.LiveLabel : Loc.ContinuousLabel, Theme.Font(10.6f, FontStyle.Bold), new RectangleF(141f, 50f, 120f, 16f),
                 _isLive ? Theme.Alpha(Theme.Danger, 220) : Theme.TextFaint);
         }
 
@@ -192,7 +193,7 @@ internal sealed class TransportBar : DpiControl
         Theme.FillRoundRect(g, loop, 10f, loopBg);
         Theme.DrawRoundRect(g, new RectangleF(loop.X + 0.6f, loop.Y + 0.6f, loop.Width - 1.2f, loop.Height - 1.2f), 9.4f, loopBorder, 1.1f);
         DrawLoopGlyph(g, loop.X + 22f, loop.Y + loop.Height / 2f, loopFg);
-        Theme.DrawText(g, "循环", Theme.Font(11.8f), new RectangleF(loop.X + 36f, loop.Y, 40f, loop.Height), loopFg);
+        Theme.DrawText(g, Loc.LoopLabel, Theme.Font(11.8f), new RectangleF(loop.X + 36f, loop.Y, 42f, loop.Height), loopFg);
 
         // 音量
         DrawVolumeGlyph(g, w - 262f, cy, _volume == 0 ? Theme.TextFaint : Theme.TextSecondary);

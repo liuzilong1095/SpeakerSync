@@ -1,6 +1,7 @@
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using SpeakerSync.Core.Audio;
+using SpeakerSync.Core.Localization;
 
 namespace SpeakerSync.Core.Sources;
 
@@ -25,13 +26,13 @@ public sealed class AudioFileSource : IAudioSource
 
     public AudioFileSource(string path)
     {
-        if (string.IsNullOrWhiteSpace(path)) throw new AudioSourceException("未指定音频文件。");
+        if (string.IsNullOrWhiteSpace(path)) throw new AudioSourceException(Loc.ErrNoAudioFile);
         _path = Path.GetFullPath(path);
-        if (!File.Exists(_path)) throw new AudioSourceException($"找不到音频文件：{_path}");
+        if (!File.Exists(_path)) throw new AudioSourceException(Loc.ErrAudioFileNotFound(_path));
 
         string ext = Path.GetExtension(_path).ToLowerInvariant();
         if (!SupportedExtensions.Contains(ext))
-            throw new AudioSourceException($"不支持的文件格式“{ext}”。支持：WAV、MP3、FLAC、M4A、AAC、WMA、AIFF。");
+            throw new AudioSourceException(Loc.ErrUnsupportedFormat(ext));
 
         FilePath = _path;
         FileExtension = ext.TrimStart('.').ToUpperInvariant();
@@ -50,9 +51,9 @@ public sealed class AudioFileSource : IAudioSource
         {
             string channelText = SourceChannels switch
             {
-                1 => "单声道",
-                2 => "立体声",
-                _ => $"{SourceChannels} 声道",
+                1 => Loc.DetailMono,
+                2 => Loc.DetailStereo,
+                _ => Loc.DetailChannels(SourceChannels),
             };
             return $"{FileExtension} · {SourceSampleRate / 1000.0:0.#} kHz · {channelText}";
         }
@@ -147,7 +148,7 @@ public sealed class AudioFileSource : IAudioSource
         catch (Exception ex) when (ex is not AudioSourceException)
         {
             DisposeReader();
-            throw new AudioSourceException($"无法解码音频文件（{FileExtension}）：{ex.Message}", ex);
+            throw new AudioSourceException(Loc.ErrDecodeFile(FileExtension, ex.Message), ex);
         }
     }
 

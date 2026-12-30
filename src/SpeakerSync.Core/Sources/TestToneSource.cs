@@ -1,4 +1,5 @@
 using SpeakerSync.Core.Audio;
+using SpeakerSync.Core.Localization;
 
 namespace SpeakerSync.Core.Sources;
 
@@ -13,8 +14,8 @@ public sealed class TestToneSource : IAudioSource
     private long _positionFrames;
     private bool _disposed;
 
-    public string Name => "内置测试音";
-    public string Detail => "440 Hz 正弦波 · 立体声 · 48 kHz";
+    public string Name => Loc.TestToneName;
+    public string Detail => Loc.TestToneDetail;
     public AudioSourceKind Kind => AudioSourceKind.TestTone;
     public bool CanSeek => false;
     public bool IsLive => false;

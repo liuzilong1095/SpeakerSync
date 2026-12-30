@@ -1,6 +1,7 @@
 using System.Drawing.Drawing2D;
 using SpeakerSync.Core.Audio;
 using SpeakerSync.Core.Devices;
+using SpeakerSync.Core.Localization;
 
 namespace SpeakerSync.App.Controls;
 
@@ -34,7 +35,14 @@ internal sealed class DeviceCard : DpiControl
     {
         OutputChannelMode.Stereo, OutputChannelMode.Left, OutputChannelMode.Right, OutputChannelMode.Mono,
     };
-    private static readonly string[] ChannelLabels = { "立体声", "左声道", "右声道", "单声道" };
+
+    private static string ChannelLabel(OutputChannelMode mode) => mode switch
+    {
+        OutputChannelMode.Left => Loc.ChannelLeft,
+        OutputChannelMode.Right => Loc.ChannelRight,
+        OutputChannelMode.Mono => Loc.ChannelMono,
+        _ => Loc.ChannelStereo,
+    };
 
     private readonly ModernSlider _trimSlider;
     private readonly ModernSlider _gainSlider;
@@ -44,7 +52,7 @@ internal sealed class DeviceCard : DpiControl
     private bool _excluded;
     private bool _expanded;
     private string _excludedReason = string.Empty;
-    private string _statusText = "未启用";
+    private string _statusText = Loc.CardDisabled;
     private string _hintText = string.Empty;
     private CardStatus _status = CardStatus.Idle;
     private float _level;
@@ -212,10 +220,10 @@ internal sealed class DeviceCard : DpiControl
 
     private string DefaultHint => _channel switch
     {
-        OutputChannelMode.Left => "左声道：该扬声器两路输出口都播放左声道，适合摆在左侧的音箱。",
-        OutputChannelMode.Right => "右声道：该扬声器两路输出口都播放右声道，适合摆在右侧的音箱。",
-        OutputChannelMode.Mono => "单声道：左右声道混合后由两路输出口播放，适合单只音箱或中置。",
-        _ => "延迟补偿用于对齐蓝牙等较慢设备：数值越大，该扬声器越晚出声。",
+        OutputChannelMode.Left => Loc.HintLeft,
+        OutputChannelMode.Right => Loc.HintRight,
+        OutputChannelMode.Mono => Loc.HintMono,
+        _ => Loc.HintTrim,
     };
 
     private static Color ChannelColor(OutputChannelMode mode) => mode switch
@@ -228,9 +236,9 @@ internal sealed class DeviceCard : DpiControl
 
     private static string ChannelPillLabel(OutputChannelMode mode) => mode switch
     {
-        OutputChannelMode.Left => "仅左声道",
-        OutputChannelMode.Right => "仅右声道",
-        OutputChannelMode.Mono => "混合单声道",
+        OutputChannelMode.Left => Loc.PillLeft,
+        OutputChannelMode.Right => Loc.PillRight,
+        OutputChannelMode.Mono => Loc.PillMono,
         _ => string.Empty,
     };
 
@@ -318,7 +326,7 @@ internal sealed class DeviceCard : DpiControl
         Theme.DrawText(g, _device.Name, Theme.Font(15f, FontStyle.Bold), new RectangleF(TextX, 14f, titleW, 24f), titleColor);
 
         string subtitle = string.IsNullOrWhiteSpace(_device.AdapterName) ? _device.KindLabel : _device.AdapterName;
-        if (_device.IsDefault) subtitle = "默认输出 · " + subtitle;
+        if (_device.IsDefault) subtitle = Loc.DefaultOutputPrefix + subtitle;
         Font subFont = Theme.Font(11.4f);
         Theme.DrawText(g, subtitle, subFont, new RectangleF(TextX, 38f, titleW, 18f),
             _excluded ? Theme.TextFaint : Theme.TextMuted);
@@ -402,11 +410,11 @@ internal sealed class DeviceCard : DpiControl
             float colW = Math.Max(80f, (w - leftX - 24f - colGap) / 2f);
             float rightX = leftX + colW + colGap;
 
-            DrawSliderLabels(g, leftX, 97f, colW, "延迟补偿", FormatTrim(_trimMs), Theme.Accent);
-            DrawSliderLabels(g, rightX, 97f, colW, "音量微调", FormatGain(_gainDb), Theme.AccentBlue);
+            DrawSliderLabels(g, leftX, 97f, colW, Loc.LabelTrim, FormatTrim(_trimMs), Theme.Accent);
+            DrawSliderLabels(g, rightX, 97f, colW, Loc.LabelGain, FormatGain(_gainDb), Theme.AccentBlue);
 
             // 声道输出分段控件
-            Theme.DrawText(g, "声道输出", Theme.Font(11.4f), new RectangleF(leftX, ChannelRowY + 4f, ChannelLabelW - 8f, 20f),
+            Theme.DrawText(g, Loc.LabelChannel, Theme.Font(11.4f), new RectangleF(leftX, ChannelRowY + 4f, ChannelLabelW - 8f, 20f),
                 Theme.TextSecondary);
             DrawChannelSegments(g, ChannelTrackRect(w));
 
@@ -441,7 +449,7 @@ internal sealed class DeviceCard : DpiControl
 
             Color fg = active ? Theme.Bg : hover ? Theme.Text : Theme.TextSecondary;
             Font font = Theme.Font(11.2f, active ? FontStyle.Bold : FontStyle.Regular);
-            Theme.DrawText(g, ChannelLabels[i], font, new RectangleF(seg.X, seg.Y - 0.5f, seg.Width, seg.Height),
+            Theme.DrawText(g, ChannelLabel(mode), font, new RectangleF(seg.X, seg.Y - 0.5f, seg.Width, seg.Height),
                 fg, StringAlignment.Center);
         }
     }
@@ -466,7 +474,7 @@ internal sealed class DeviceCard : DpiControl
 
         Theme.FillRoundRect(g, rect, 9f, bg);
         Theme.DrawRoundRect(g, new RectangleF(rect.X + 0.6f, rect.Y + 0.6f, rect.Width - 1.2f, rect.Height - 1.2f), 8.4f, border, 1.1f);
-        Theme.DrawText(g, expanded ? "收起" : "调节", Theme.Font(11.4f), new RectangleF(rect.X + 11f, rect.Y, 32f, rect.Height), fg);
+        Theme.DrawText(g, expanded ? Loc.CardCollapse : Loc.CardTune, Theme.Font(11.4f), new RectangleF(rect.X + 11f, rect.Y, 34f, rect.Height), fg);
         Theme.DrawChevron(g, rect.Right - 16f, rect.Y + rect.Height / 2f, 7.5f, fg, expanded);
     }
 

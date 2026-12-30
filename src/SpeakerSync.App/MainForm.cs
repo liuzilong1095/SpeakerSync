@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using SpeakerSync.App.Controls;
 using SpeakerSync.Core.Audio;
 using SpeakerSync.Core.Devices;
+using SpeakerSync.Core.Localization;
 using SpeakerSync.Core.Sources;
 using SpeakerSync.Core.Sync;
 using PlaybackState = SpeakerSync.Core.Sync.PlaybackState;
@@ -60,19 +61,24 @@ public sealed class MainForm : Form
     private bool _closing;
     private long _tick;
 
-    private string _headerStatusText = "就绪";
+    private string _headerStatusText = Loc.StatusReady;
     private Color _headerStatusColor = Theme.TextSecondary;
     private bool _headerPulse;
-    private string _countBadgeText = "已选 0 / 共 0";
+    private string _countBadgeText = Loc.SelectedCount(0, 0);
+
+    // 头部语言切换（中文 / EN）命中区域与悬停状态
+    private RectangleF _langToggleRect;
+    private int _hoverLang = -1;
 
     public MainForm()
     {
         _settings = AppSettings.Load();
+        Loc.SetLanguage(LanguagePrefs.Resolve(_settings.Language));
         _autoInclude = _settings.AutoInclude;
         _volume = Math.Clamp(_settings.Volume, 0, 100);
         _loopPref = _settings.Loop;
 
-        Text = "声聚 SpeakerSync · 多扬声器同步播放器";
+        Text = Loc.AppTitle;
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
         AutoScaleMode = AutoScaleMode.None;
@@ -95,14 +101,14 @@ public sealed class MainForm : Form
         _transport = new TransportBar();
         _autoIncludeToggle = new ToggleSwitch
         {
-            Text = "自动纳入新设备",
+            Text = Loc.AutoInclude,
             BackColor = Color.Transparent,
             Width = 184,
             Height = 30,
         };
         _refreshButton = new FlatButton
         {
-            Text = "刷新",
+            Text = Loc.Refresh,
             ShowRefreshIcon = true,
             Kind = FlatButtonKind.Ghost,
             BackColor = Color.Transparent,
@@ -149,6 +155,7 @@ public sealed class MainForm : Form
         _transport.LoopToggled += OnLoopToggled;
         _transport.VolumeChanged += OnVolumeChanged;
         _transport.VolumeCommitted += _ => SaveSettings();
+        Loc.LanguageChanged += OnLanguageChanged;
     }
 
     // ------------------------------------------------------------------ 窗口生命周期与布局
@@ -212,6 +219,7 @@ public sealed class MainForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         _closing = true;
+        Loc.LanguageChanged -= OnLanguageChanged;
         _uiTimer.Stop();
         SaveSettings();
         try { _engine.Dispose(); } catch { }
@@ -301,13 +309,26 @@ public sealed class MainForm : Form
         DrawGlow(g, new RectangleF(-300f, -360f, 1050f, 800f), Color.FromArgb(30, 62, 214, 180));
         DrawGlow(g, new RectangleF(w - 560f, -380f, 960f, 780f), Color.FromArgb(22, 96, 140, 255));
 
-        // 品牌头部
+        // 品牌头部（按当前语言动态排版：中文为「声聚 + SpeakerSync + 标语」，英文为「SpeakerSync + 标语」）
         Theme.DrawLogo(g, new RectangleF(LeftX, 22f, 42f, 42f));
-        Theme.DrawText(g, "声聚", Theme.Font(25f, FontStyle.Bold), new RectangleF(LeftX + 54f, 18f, 70f, 46f), Theme.Text);
-        Theme.DrawText(g, "SpeakerSync", Theme.Font(12.4f, FontStyle.Bold), new RectangleF(LeftX + 120f, 32f, 110f, 24f), Theme.Alpha(Theme.Accent, 225));
-        using (var pen = new Pen(Theme.Border, 1.2f))
-            g.DrawLine(pen, LeftX + 230f, 29f, LeftX + 230f, 58f);
-        Theme.DrawText(g, "多扬声器同步播放器", Theme.Font(12.2f), new RectangleF(LeftX + 244f, 30f, 200f, 26f), Theme.TextMuted);
+        Font brandFont = Theme.Font(25f, FontStyle.Bold);
+        string brandTitle = Loc.BrandTitle;
+        float brandW = Theme.MeasureWidth(g, brandTitle, brandFont);
+        Theme.DrawText(g, brandTitle, brandFont, new RectangleF(LeftX + 54f, 18f, brandW + 16f, 46f), Theme.Text);
+        float cursorX = LeftX + 54f + brandW + 12f;
+        string brandBadge = Loc.BrandBadge;
+        if (!string.IsNullOrEmpty(brandBadge))
+        {
+            Font brandBadgeFont = Theme.Font(12.4f, FontStyle.Bold);
+            float brandBadgeW = Theme.MeasureWidth(g, brandBadge, brandBadgeFont);
+            Theme.DrawText(g, brandBadge, brandBadgeFont, new RectangleF(cursorX, 32f, brandBadgeW + 12f, 24f), Theme.Alpha(Theme.Accent, 225));
+            cursorX += brandBadgeW + 14f;
+            using (var pen = new Pen(Theme.Border, 1.2f))
+                g.DrawLine(pen, cursorX, 29f, cursorX, 58f);
+            cursorX += 14f;
+        }
+        Font tagFont = Theme.Font(12.2f);
+        Theme.DrawText(g, Loc.Tagline, tagFont, new RectangleF(cursorX, 30f, Theme.MeasureWidth(g, Loc.Tagline, tagFont) + 16f, 26f), Theme.TextMuted);
 
         // 右上状态胶囊
         Font statusFont = Theme.Font(12.2f, FontStyle.Bold);
@@ -325,17 +346,128 @@ public sealed class MainForm : Form
         Theme.DrawCircle(g, dotX, dotY, 3.8f, _headerStatusColor);
         Theme.DrawText(g, _headerStatusText, statusFont, new RectangleF(pill.X + 30f, pill.Y, pillW - 36f, pill.Height), _headerStatusColor);
 
+        // 语言切换（位于状态胶囊左侧）
+        DrawLanguageToggle(g, pill);
+
         // 右列标题与计数徽标
         float headerY = ContentTop + 2f;
         Font colTitleFont = Theme.Font(17f, FontStyle.Bold);
-        Theme.DrawText(g, "输出扬声器", colTitleFont, new RectangleF(RightX, headerY, 140f, 30f), Theme.Text);
-        float colTitleW = Theme.MeasureWidth(g, "输出扬声器", colTitleFont);
+        Theme.DrawText(g, Loc.OutputSpeakers, colTitleFont, new RectangleF(RightX, headerY, 260f, 30f), Theme.Text);
+        float colTitleW = Theme.MeasureWidth(g, Loc.OutputSpeakers, colTitleFont);
         Font badgeFont = Theme.Font(10.8f, FontStyle.Bold);
         float badgeW = Theme.MeasureWidth(g, _countBadgeText, badgeFont) + 22f;
         var badge = new RectangleF(RightX + colTitleW + 12f, headerY + 5f, badgeW, 22f);
         Theme.FillRoundRect(g, badge, 11f, Color.FromArgb(23, 35, 50));
         Theme.DrawRoundRect(g, new RectangleF(badge.X + 0.5f, badge.Y + 0.5f, badge.Width - 1f, badge.Height - 1f), 10.5f, Theme.Border, 1f);
         Theme.DrawText(g, _countBadgeText, badgeFont, badge, Theme.TextSecondary, StringAlignment.Center);
+    }
+
+    private void DrawLanguageToggle(Graphics g, RectangleF pill)
+    {
+        var track = new RectangleF(pill.X - 12f - 96f, 27f, 96f, 30f);
+        _langToggleRect = track;
+        Theme.FillRoundRect(g, track, 15f, Color.FromArgb(17, 26, 38));
+        Theme.DrawRoundRect(g, new RectangleF(track.X + 0.6f, track.Y + 0.6f, track.Width - 1.2f, track.Height - 1.2f),
+            14.4f, _hoverLang >= 0 ? Theme.BorderStrong : Theme.Border, 1.1f);
+
+        const float pad = 3f;
+        float segW = (track.Width - pad * 2f) / 2f;
+        for (int i = 0; i < 2; i++)
+        {
+            var seg = new RectangleF(track.X + pad + i * segW, track.Y + pad, segW, track.Height - pad * 2f);
+            bool active = (int)Loc.Current == i;
+            bool hover = _hoverLang == i && !active;
+            if (active)
+            {
+                Theme.FillRoundRect(g, seg, 12f, Theme.Alpha(Theme.Accent, 34));
+                Theme.DrawRoundRect(g, new RectangleF(seg.X + 0.5f, seg.Y + 0.5f, seg.Width - 1f, seg.Height - 1f),
+                    11.5f, Theme.Alpha(Theme.Accent, 110), 1f);
+            }
+            else if (hover)
+            {
+                Theme.FillRoundRect(g, seg, 12f, Theme.SurfaceHover);
+            }
+            Color fg = active ? Theme.Accent : hover ? Theme.Text : Theme.TextMuted;
+            Font font = Theme.Font(i == 0 ? 11.2f : 11f, active ? FontStyle.Bold : FontStyle.Regular);
+            Theme.DrawText(g, i == 0 ? "中文" : "EN", font, new RectangleF(seg.X, seg.Y - 0.5f, seg.Width, seg.Height), fg, StringAlignment.Center);
+        }
+    }
+
+    private int HitLanguageSegment(PointF p)
+    {
+        if (_langToggleRect.Width <= 0 || !_langToggleRect.Contains(p)) return -1;
+        const float pad = 3f;
+        float segW = (_langToggleRect.Width - pad * 2f) / 2f;
+        int idx = (int)((p.X - _langToggleRect.X - pad) / segW);
+        return Math.Clamp(idx, 0, 1);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        float s = S;
+        PointF p = new(e.X / s, e.Y / s);
+        int hit = HitLanguageSegment(p);
+        if (hit != _hoverLang)
+        {
+            _hoverLang = hit;
+            Cursor = hit >= 0 ? Cursors.Hand : Cursors.Default;
+            InvalidateHeader();
+        }
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (_hoverLang != -1)
+        {
+            _hoverLang = -1;
+            Cursor = Cursors.Default;
+            InvalidateHeader();
+        }
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button != MouseButtons.Left) return;
+        float s = S;
+        PointF p = new(e.X / s, e.Y / s);
+        int hit = HitLanguageSegment(p);
+        if (hit < 0) return;
+        AppLanguage target = hit == 0 ? AppLanguage.Chinese : AppLanguage.English;
+        if (target == Loc.Current) return;
+        Loc.SetLanguage(target);
+        _settings.Language = LanguagePrefs.ToSetting(target);
+        SaveSettings();
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (_closing || IsDisposed) return;
+        Text = Loc.AppTitle;
+        _autoIncludeToggle.Text = Loc.AutoInclude;
+        _autoIncludeToggle.Invalidate();
+        _refreshButton.Text = Loc.Refresh;
+        _refreshButton.Invalidate();
+
+        if (_fileSource != null) _sourcePanel.SetFileInfo(MakeFileInfo(_fileSource));
+        foreach (DeviceCard card in _cards.Values)
+        {
+            if (card.Excluded)
+                card.ExcludedReason = Loc.CardExcluded;
+            card.Invalidate();
+        }
+        _sourcePanel.Invalidate();
+        _infoPanel.Invalidate();
+        _deviceList.Invalidate();
+        _transport.Invalidate();
+        _toast.HideToast();
+
+        _hoverLang = -1;
+        Cursor = Cursors.Default;
+        RefreshUiFromEngine();
+        Invalidate();
     }
 
     private static void DrawGlow(Graphics g, RectangleF rect, Color center)
@@ -416,15 +548,15 @@ public sealed class MainForm : Form
                 if (prefSelected && stateBefore == PlaybackState.Playing)
                 {
                     if (_engine.State == PlaybackState.Playing && _engine.IsWaitingForDevices)
-                        ShowToast($"已断开：{ShortName(d.Name)}，正在等待其它扬声器接入", ToastKind.Warning, 3800);
+                        ShowToast(Loc.ToastDisconnectedWaiting(ShortName(d.Name)), ToastKind.Warning, 3800);
                     else if (_engine.State == PlaybackState.Playing)
-                        ShowToast($"已断开：{ShortName(d.Name)}，其余扬声器继续同步", ToastKind.Info, 3200);
+                        ShowToast(Loc.ToastDisconnectedOthers(ShortName(d.Name)), ToastKind.Info, 3200);
                     else
-                        ShowToast($"已断开：{ShortName(d.Name)}", ToastKind.Info, 2800);
+                        ShowToast(Loc.ToastDisconnected(ShortName(d.Name)), ToastKind.Info, 2800);
                 }
                 else
                 {
-                    ShowToast($"扬声器已断开：{ShortName(d.Name)}", ToastKind.Info, 2600);
+                    ShowToast(Loc.ToastSpeakerDisconnected(ShortName(d.Name)), ToastKind.Info, 2600);
                 }
             }
         }
@@ -438,7 +570,7 @@ public sealed class MainForm : Form
             {
                 Selected = pref.Selected,
                 Excluded = excluded,
-                ExcludedReason = excluded ? "系统音源捕获端 · 已跳过（防回授）" : string.Empty,
+                ExcludedReason = excluded ? Loc.CardExcluded : string.Empty,
                 TrimMs = pref.TrimMs,
                 GainDb = pref.GainDb,
                 Channel = ParseChannel(pref.Channel),
@@ -456,11 +588,11 @@ public sealed class MainForm : Form
             if (!first)
             {
                 if (excluded)
-                    ShowToast($"已接入：{ShortName(d.Name)}（系统音源捕获端，已跳过）", ToastKind.Info, 3200);
+                    ShowToast(Loc.ToastConnectedExcluded(ShortName(d.Name)), ToastKind.Info, 3200);
                 else if (pref.Selected)
-                    ShowToast($"已接入：{ShortName(d.Name)}，已自动加入同步", ToastKind.Success, 3200);
+                    ShowToast(Loc.ToastConnectedAuto(ShortName(d.Name)), ToastKind.Success, 3200);
                 else
-                    ShowToast($"已接入：{ShortName(d.Name)}（未启用）", ToastKind.Info, 2800);
+                    ShowToast(Loc.ToastConnectedIdle(ShortName(d.Name)), ToastKind.Info, 2800);
             }
         }
 
@@ -472,7 +604,7 @@ public sealed class MainForm : Form
             if (card.Excluded == excluded) continue;
             DevicePref pref = GetPref(d);
             card.Excluded = excluded;
-            card.ExcludedReason = excluded ? "系统音源捕获端 · 已跳过（防回授）" : string.Empty;
+            card.ExcludedReason = excluded ? Loc.CardExcluded : string.Empty;
             card.Expanded = pref.Expanded && !excluded;
             if (excluded) _engine.RemoveOutput(d.Id);
             else if (pref.Selected) _engine.AddOutput(d, pref.TrimMs, pref.GainDb, ParseChannel(pref.Channel));
@@ -548,7 +680,7 @@ public sealed class MainForm : Form
         {
             _engine.RemoveOutput(d.Id);
             if (_engine.State == PlaybackState.Playing && _engine.IsWaitingForDevices)
-                ShowToast("已取消全部扬声器，正在等待重新启用", ToastKind.Info, 2800);
+                ShowToast(Loc.ToastAllDisabledWaiting, ToastKind.Info, 2800);
         }
 
         SaveSettings();
@@ -639,7 +771,7 @@ public sealed class MainForm : Form
                 }
                 catch (Exception ex)
                 {
-                    error = "无法载入音频：" + ex.Message;
+                    error = Loc.ErrorLoadFile(ex.Message);
                 }
             }
             newSource = _fileSource;
@@ -652,20 +784,20 @@ public sealed class MainForm : Form
             {
                 try
                 {
-                    _loopbackSource = new LoopbackSource(defaultId, defaultName ?? "默认输出设备");
+                    _loopbackSource = new LoopbackSource(defaultId, defaultName ?? Loc.DefaultOutputDeviceName);
                     _loopbackSource.Failed += OnLoopbackFailed;
                     _loopbackCaptureId = defaultId;
                     newSource = _loopbackSource;
                 }
                 catch (Exception ex)
                 {
-                    error = "无法捕获系统声音：" + ex.Message;
+                    error = Loc.ErrorCaptureSystem(ex.Message);
                     _loopbackCaptureId = null;
                 }
             }
             else
             {
-                error = "未找到可用的默认播放设备，无法捕获系统声音。";
+                error = Loc.ErrorNoDefaultPlayback;
             }
         }
         else
@@ -694,7 +826,7 @@ public sealed class MainForm : Form
             DevicePref pref = GetPref(d);
             bool excluded = string.Equals(d.Id, excludedId, StringComparison.OrdinalIgnoreCase);
             card.Excluded = excluded;
-            card.ExcludedReason = excluded ? "系统音源捕获端 · 已跳过（防回授）" : string.Empty;
+            card.ExcludedReason = excluded ? Loc.CardExcluded : string.Empty;
             card.Selected = pref.Selected;
             card.TrimMs = pref.TrimMs;
             card.GainDb = pref.GainDb;
@@ -725,8 +857,8 @@ public sealed class MainForm : Form
     {
         using var dialog = new OpenFileDialog
         {
-            Title = "选择音频文件",
-            Filter = "音频文件|*.wav;*.mp3;*.flac;*.m4a;*.aac;*.wma;*.aiff;*.aif;*.mp4|所有文件|*.*",
+            Title = Loc.FileDialogTitle,
+            Filter = Loc.FileDialogFilter,
             CheckFileExists = true,
             Multiselect = false,
         };
@@ -751,7 +883,7 @@ public sealed class MainForm : Form
             }
             else
             {
-                ShowToast("文件已载入；启用至少一台扬声器后即可同步播放", ToastKind.Info, 3400);
+                ShowToast(Loc.ToastFileLoadedNoSpeaker, ToastKind.Info, 3400);
             }
         }
         RefreshUiFromEngine();
@@ -789,14 +921,14 @@ public sealed class MainForm : Form
             ApplyExclusionsAndSyncOutputs();
             UpdateSourcePanelModeInfo();
             RefreshUiFromEngine();
-            ShowToast("默认播放设备已移除，系统声音捕获已停止", ToastKind.Warning, 4200);
+            ShowToast(Loc.ToastDefaultDeviceRemoved, ToastKind.Warning, 4200);
             return;
         }
 
         try
         {
             string name = devices.FirstOrDefault(d => d.Id == newDefaultId)?.Name
-                          ?? _deviceService.GetDefaultRenderDeviceName() ?? "默认输出设备";
+                          ?? _deviceService.GetDefaultRenderDeviceName() ?? Loc.DefaultOutputDeviceName;
             _loopbackSource = new LoopbackSource(newDefaultId, name);
             _loopbackSource.Failed += OnLoopbackFailed;
             _loopbackCaptureId = newDefaultId;
@@ -807,7 +939,7 @@ public sealed class MainForm : Form
             UpdateLoopSetting();
             if (wasPlaying) _engine.Play();
             RefreshUiFromEngine();
-            ShowToast("默认输出设备已切换，系统声音捕获已重新连接", ToastKind.Info, 3600);
+            ShowToast(Loc.ToastLoopbackReconnected, ToastKind.Info, 3600);
         }
         catch (Exception ex)
         {
@@ -816,7 +948,7 @@ public sealed class MainForm : Form
             ApplyExclusionsAndSyncOutputs();
             UpdateSourcePanelModeInfo();
             RefreshUiFromEngine();
-            ShowToast("切换系统声音捕获失败：" + ex.Message, ToastKind.Error, 4200);
+            ShowToast(Loc.ToastLoopbackSwitchFailed(ex.Message), ToastKind.Error, 4200);
         }
     }
 
@@ -888,7 +1020,7 @@ public sealed class MainForm : Form
         bool anyOutput = AnySelectedOutputs();
         _engine.Play();
         if (!anyOutput)
-            ShowToast("尚未启用扬声器，已进入等待；接入或勾选扬声器后自动开始", ToastKind.Info, 3600);
+            ShowToast(Loc.ToastNoSpeakerWaiting, ToastKind.Info, 3600);
         RefreshUiFromEngine();
     }
 
@@ -932,7 +1064,7 @@ public sealed class MainForm : Form
     private void OnRefreshClicked()
     {
         _deviceService.RefreshNow();
-        ShowToast("已刷新扬声器列表", ToastKind.Info, 1800);
+        ShowToast(Loc.ToastRefreshDone, ToastKind.Info, 1800);
     }
 
     private static float VolumeToGain(int volume)
@@ -948,7 +1080,7 @@ public sealed class MainForm : Form
     {
         if (_closing) return;
         RefreshUiFromEngine();
-        ShowToast("播放完成", ToastKind.Success, 2600);
+        ShowToast(Loc.ToastPlaybackCompleted, ToastKind.Success, 2600);
     }
 
     // ------------------------------------------------------------------ 界面刷新
@@ -1018,29 +1150,29 @@ public sealed class MainForm : Form
     private (CardStatus Status, string Text, string? Hint) BuildCardStatus(DeviceCard card, OutputSnapshot? snap, PlaybackState state)
     {
         if (card.Excluded)
-            return (CardStatus.Excluded, "系统音源捕获端 · 已跳过（防回授）", null);
+            return (CardStatus.Excluded, Loc.CardExcluded, null);
 
         DevicePref pref = GetPref(card.Device);
         if (!pref.Selected)
-            return (CardStatus.Idle, "未启用", null);
+            return (CardStatus.Idle, Loc.CardDisabled, null);
 
         if (state == PlaybackState.Stopped)
-            return (CardStatus.Idle, "已选择 · 待播放", null);
+            return (CardStatus.Idle, Loc.CardSelectedReady, null);
 
         if (state == PlaybackState.Paused)
-            return (CardStatus.Paused, "已暂停", null);
+            return (CardStatus.Paused, Loc.CardPaused, null);
 
         if (snap != null && snap.Attached)
         {
-            string text = $"同步中 · 缓冲 {snap.BufferedMs:0} ms · 校正 {FormatPpm(snap.CorrectionPpm)}";
-            if (snap.UnderrunFrames > 0) text += $" · 欠载 {snap.UnderrunFrames}";
+            string text = Loc.CardSyncStatus(snap.BufferedMs, FormatPpm(snap.CorrectionPpm));
+            if (snap.UnderrunFrames > 0) text += Loc.CardUnderrun(snap.UnderrunFrames);
             return (CardStatus.Playing, text, null);
         }
 
         if (snap != null && snap.Health == OutputHealth.Error && !string.IsNullOrEmpty(snap.Error))
-            return (CardStatus.Error, "连接失败，自动重试中：" + snap.Error, "打开失败原因：" + snap.Error);
+            return (CardStatus.Error, Loc.CardConnectFailed(snap.Error), Loc.CardOpenFailedHint(snap.Error));
 
-        return (CardStatus.Connecting, "正在连接输出…", null);
+        return (CardStatus.Connecting, Loc.CardConnecting, null);
     }
 
     private static string FormatPpm(double ppm)
@@ -1057,7 +1189,7 @@ public sealed class MainForm : Form
             !string.Equals(d.Id, excluded, StringComparison.OrdinalIgnoreCase) &&
             _settings.Devices.TryGetValue(d.Id, out DevicePref? p) && p.Selected);
         int total = _activeDevices.Count;
-        string badge = $"已选 {selected} / 共 {total}";
+        string badge = Loc.SelectedCount(selected, total);
 
         string headerText;
         Color headerColor;
@@ -1068,32 +1200,32 @@ public sealed class MainForm : Form
         switch (state)
         {
             case PlaybackState.Paused:
-                headerText = "已暂停";
+                headerText = Loc.StatusPaused;
                 headerColor = Theme.AccentBlue;
                 pulse = false;
-                summary = $"已暂停 · {selected} 台设备已释放";
+                summary = Loc.SummaryPaused(selected);
                 summaryColor = Theme.AccentBlue;
                 break;
             case PlaybackState.Playing when waiting:
-                headerText = "等待扬声器接入";
+                headerText = Loc.StatusWaiting;
                 headerColor = Theme.Warning;
                 pulse = true;
-                summary = "等待扬声器接入";
+                summary = Loc.SummaryWaiting;
                 summaryColor = Theme.Warning;
                 break;
             case PlaybackState.Playing:
                 int sinks = _engine.ActiveSinkCount;
-                headerText = $"同步播放中 · {sinks} 台扬声器";
+                headerText = Loc.StatusPlaying(sinks);
                 headerColor = Theme.Accent;
                 pulse = true;
-                summary = $"同步中 · {sinks} 台设备锁定主时钟";
+                summary = Loc.SummaryPlaying(sinks);
                 summaryColor = Theme.Accent;
                 break;
             default:
-                headerText = "就绪";
+                headerText = Loc.StatusReady;
                 headerColor = Theme.TextSecondary;
                 pulse = false;
-                summary = _source == null ? "空闲 · 等待选择音源" : "空闲 · 等待播放";
+                summary = _source == null ? Loc.SummaryIdleNoSource : Loc.SummaryIdle;
                 summaryColor = Theme.TextMuted;
                 break;
         }
@@ -1145,7 +1277,7 @@ public sealed class MainForm : Form
         string? audio = files.FirstOrDefault(IsSupportedAudioFile);
         if (audio == null)
         {
-            ShowToast("不支持的文件类型，请选择 WAV / MP3 / FLAC / M4A / AAC / WMA / AIFF 音频文件", ToastKind.Warning, 3800);
+            ShowToast(Loc.ToastUnsupportedDrop, ToastKind.Warning, 3800);
             return;
         }
         _settings.LastDirectory = Path.GetDirectoryName(audio);

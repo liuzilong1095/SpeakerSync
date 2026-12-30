@@ -3,6 +3,7 @@ using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using SpeakerSync.Core.Audio;
+using SpeakerSync.Core.Localization;
 
 namespace SpeakerSync.Core.Sources;
 
@@ -29,7 +30,7 @@ public sealed class LoopbackSource : IAudioSource
     public LoopbackSource(string captureDeviceId, string captureDeviceName)
     {
         if (string.IsNullOrWhiteSpace(captureDeviceId))
-            throw new AudioSourceException("没有可用的默认播放设备，无法捕获系统声音。");
+            throw new AudioSourceException(Loc.ErrNoDefaultCaptureDevice);
 
         CaptureDeviceId = captureDeviceId;
         CaptureDeviceName = captureDeviceName;
@@ -39,7 +40,7 @@ public sealed class LoopbackSource : IAudioSource
             _enumerator = new MMDeviceEnumerator();
             _device = _enumerator.GetDevice(captureDeviceId);
             if (_device.State != DeviceState.Active)
-                throw new AudioSourceException("系统音源捕获端当前不可用。");
+                throw new AudioSourceException(Loc.ErrCaptureUnavailable);
 
             _capture = CreateCapture();
             WaveFormat format = _capture.WaveFormat;
@@ -72,7 +73,7 @@ public sealed class LoopbackSource : IAudioSource
         {
             try { _capture?.Dispose(); } catch { }
             try { _enumerator?.Dispose(); } catch { }
-            throw new AudioSourceException($"无法初始化系统声音捕获：{ex.Message}", ex);
+            throw new AudioSourceException(Loc.ErrInitLoopback(ex.Message), ex);
         }
     }
 
@@ -81,8 +82,8 @@ public sealed class LoopbackSource : IAudioSource
     public int SourceSampleRate { get; }
     public int SourceChannels { get; }
 
-    public string Name => "系统声音";
-    public string Detail => $"WASAPI 回环 · 捕获端：{CaptureDeviceName}";
+    public string Name => Loc.LoopbackName;
+    public string Detail => Loc.LoopbackDetail(CaptureDeviceName);
     public AudioSourceKind Kind => AudioSourceKind.SystemLoopback;
     public bool CanSeek => false;
     public bool IsLive => true;
@@ -104,7 +105,7 @@ public sealed class LoopbackSource : IAudioSource
             16 => new Pcm16BitToSampleProvider(provider),
             24 => new Pcm24BitToSampleProvider(provider),
             32 => new Pcm32BitToSampleProvider(provider),
-            _ => throw new AudioSourceException($"不支持的系统混音格式：{format.BitsPerSample} bit / {format.Encoding}。"),
+            _ => throw new AudioSourceException(Loc.ErrUnsupportedMixFormat(format.BitsPerSample, format.Encoding.ToString())),
         };
     }
 
@@ -136,8 +137,8 @@ public sealed class LoopbackSource : IAudioSource
         if (_stopRequested) return;
 
         string message = e.Exception != null
-            ? $"系统声音捕获已中断：{e.Exception.Message}"
-            : "系统声音捕获已中断（捕获设备可能已被移除或切换）。";
+            ? Loc.LoopbackInterrupted(e.Exception.Message)
+            : Loc.LoopbackInterruptedGeneric;
         Failed?.Invoke(message);
     }
 
@@ -154,7 +155,7 @@ public sealed class LoopbackSource : IAudioSource
         {
             try { _capture?.Dispose(); } catch { }
             _capture = null;
-            throw new AudioSourceException($"无法启动系统声音捕获：{ex.Message}", ex);
+            throw new AudioSourceException(Loc.ErrStartLoopback(ex.Message), ex);
         }
     }
 

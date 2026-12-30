@@ -1,4 +1,5 @@
 using NAudio.CoreAudioApi;
+using SpeakerSync.Core.Localization;
 
 namespace SpeakerSync.Core.Devices;
 
@@ -23,12 +24,12 @@ public sealed class DeviceInfo
 
     public string KindLabel => Kind switch
     {
-        DeviceKind.Headphones => "耳机",
-        DeviceKind.Hdmi => "HDMI / 数字输出",
-        DeviceKind.Usb => "USB 音频",
-        DeviceKind.Bluetooth => "蓝牙音频",
-        DeviceKind.Virtual => "虚拟声卡",
-        _ => "扬声器",
+        DeviceKind.Headphones => Loc.KindHeadphones,
+        DeviceKind.Hdmi => Loc.KindHdmi,
+        DeviceKind.Usb => Loc.KindUsb,
+        DeviceKind.Bluetooth => Loc.KindBluetooth,
+        DeviceKind.Virtual => Loc.KindVirtual,
+        _ => Loc.KindSpeakers,
     };
 }
 
@@ -75,7 +76,7 @@ public sealed class DeviceService : NAudio.CoreAudioApi.Interfaces.IMMNotificati
                     string id = device.ID;
                     string name = Clean(device.FriendlyName);
                     string adapter = Clean(device.DeviceFriendlyName);
-                    if (string.IsNullOrWhiteSpace(name)) name = adapter.Length > 0 ? adapter : "未命名音频设备";
+                    if (string.IsNullOrWhiteSpace(name)) name = adapter.Length > 0 ? adapter : Loc.UnnamedAudioDevice;
                     if (string.Equals(adapter, name, StringComparison.OrdinalIgnoreCase)) adapter = string.Empty;
                     result.Add(new DeviceInfo
                     {

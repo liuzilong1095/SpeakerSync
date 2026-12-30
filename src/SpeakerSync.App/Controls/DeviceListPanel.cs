@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using SpeakerSync.Core.Localization;
 
 namespace SpeakerSync.App.Controls;
 
@@ -30,8 +31,8 @@ internal sealed class DeviceListPanel : DpiControl, IWheelHost
         AllowDrop = false;
     }
 
-    public string EmptyTitle { get; set; } = "未检测到可用的扬声器";
-    public string EmptySubtitle { get; set; } = "请连接扬声器，或检查 Windows 声音设置。";
+    public string EmptyTitle => Loc.EmptyTitle;
+    public string EmptySubtitle => Loc.EmptySubtitle;
     public bool WaitingForDevices { get; set; }
 
     public IReadOnlyList<DeviceCard> Cards => _cards;
@@ -138,8 +139,8 @@ internal sealed class DeviceListPanel : DpiControl, IWheelHost
                 new RectangleF(cx - 240f, cy + 48f, 480f, 22f), Theme.TextMuted, StringAlignment.Center);
             if (WaitingForDevices)
             {
-                Theme.DrawText(g, "正在等待扬声器接入，插入后会自动开始同步。", Theme.Font(11.5f),
-                    new RectangleF(cx - 240f, cy + 72f, 480f, 22f), Theme.Warning, StringAlignment.Center);
+                Theme.DrawText(g, Loc.EmptyWaiting, Theme.Font(11.5f),
+                    new RectangleF(cx - 300f, cy + 72f, 600f, 22f), Theme.Warning, StringAlignment.Center);
             }
         }
 
@@ -167,8 +168,8 @@ internal sealed class DeviceListPanel : DpiControl, IWheelHost
                     g.DrawLine(pen, cx - 4.5f, cy, cx + 4.5f, cy);
                     g.DrawLine(pen, cx, cy - 4.5f, cx, cy + 4.5f);
                 }
-                Theme.DrawText(g, "热插拔已启用", Theme.Font(12.2f, FontStyle.Bold), new RectangleF(rect.X + 50f, rect.Y + 9f, rect.Width - 64f, 20f), Theme.TextSecondary);
-                Theme.DrawText(g, "插入新扬声器会自动汇入当前播放位置；拔出时其余设备继续同步。", Theme.Font(11.1f),
+                Theme.DrawText(g, Loc.HotplugTitle, Theme.Font(12.2f, FontStyle.Bold), new RectangleF(rect.X + 50f, rect.Y + 9f, rect.Width - 64f, 20f), Theme.TextSecondary);
+                Theme.DrawText(g, Loc.HotplugDesc, Theme.Font(11.1f),
                     new RectangleF(rect.X + 50f, rect.Y + 29f, rect.Width - 64f, 20f), Theme.TextMuted);
             }
         }

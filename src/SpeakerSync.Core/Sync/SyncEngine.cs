@@ -3,6 +3,7 @@ using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using SpeakerSync.Core.Audio;
 using SpeakerSync.Core.Devices;
+using SpeakerSync.Core.Localization;
 using SpeakerSync.Core.Sources;
 
 namespace SpeakerSync.Core.Sync;
@@ -153,7 +154,7 @@ public sealed class SyncEngine : IDisposable
         lock (_gate)
         {
             if (_state != PlaybackState.Stopped)
-                throw new InvalidOperationException("请先停止播放再切换音源。");
+                throw new InvalidOperationException(Loc.ErrStopBeforeSwitchSource);
             _source = source;
             _stoppedPositionFrames = 0;
             _pausedPositionFrames = 0;
@@ -172,7 +173,7 @@ public sealed class SyncEngine : IDisposable
         lock (_gate)
         {
             if (_state != PlaybackState.Stopped) return;
-            if (_source == null) throw new InvalidOperationException("尚未设置音源。");
+            if (_source == null) throw new InvalidOperationException(Loc.ErrNoSource);
             _state = PlaybackState.Playing;
             _suppressRetries++;
             _ending = false;
@@ -202,7 +203,7 @@ public sealed class SyncEngine : IDisposable
                 {
                     if (_state == PlaybackState.Playing) _state = PlaybackState.Stopped;
                 }
-                RaiseSourceError("无法启动音源：" + ex.Message);
+                RaiseSourceError(Loc.ErrStartSource(ex.Message));
                 return;
             }
 
@@ -259,7 +260,7 @@ public sealed class SyncEngine : IDisposable
             if (prefillError != null)
             {
                 DisposeSinks(opened);
-                FinishPlayback(completed: false, error: "读取音源失败：" + prefillError.Message);
+                FinishPlayback(completed: false, error: Loc.ErrReadSource(prefillError.Message));
                 return;
             }
 
@@ -271,7 +272,7 @@ public sealed class SyncEngine : IDisposable
             lock (_gate) attached = _sinks.Values.ToHashSet();
             if (opened != null)
                 DisposeSinks(opened.Where(s => !attached.Contains(s)).ToList());
-            FinishPlayback(completed: false, error: "播放启动失败：" + ex.Message);
+            FinishPlayback(completed: false, error: Loc.ErrPlayStartFailed(ex.Message));
         }
         finally
         {
@@ -334,7 +335,7 @@ public sealed class SyncEngine : IDisposable
         }
         catch (Exception ex)
         {
-            FinishPlayback(completed: false, error: "恢复播放失败：" + ex.Message);
+            FinishPlayback(completed: false, error: Loc.ErrResumeFailed(ex.Message));
         }
         finally
         {
@@ -440,7 +441,7 @@ public sealed class SyncEngine : IDisposable
                 DisposeSinks(old);
                 try { _source?.Stop(); } catch { }
             }
-            RaiseSourceError("定位失败：" + seekError.Message);
+            RaiseSourceError(Loc.ErrSeekFailed(seekError.Message));
             RaiseStateChanged();
             return;
         }
@@ -455,7 +456,7 @@ public sealed class SyncEngine : IDisposable
         }
         catch (Exception ex)
         {
-            FinishPlayback(completed: false, error: "定位后重建输出失败：" + ex.Message);
+            FinishPlayback(completed: false, error: Loc.ErrRebuildAfterSeek(ex.Message));
         }
         finally
         {
@@ -541,7 +542,7 @@ public sealed class SyncEngine : IDisposable
             if (_desired.TryGetValue(deviceId, out OutputConfig? existing))
                 cfg = existing with { DeviceName = name ?? existing.DeviceName, TrimMs = trimMs, GainDb = gainDb, Channel = channel };
             else
-                cfg = new OutputConfig(deviceId, name ?? "音频设备", trimMs, gainDb, channel);
+                cfg = new OutputConfig(deviceId, name ?? Loc.DefaultDeviceConfigName, trimMs, gainDb, channel);
 
             _desired[deviceId] = cfg;
             _errors.Remove(deviceId);
@@ -608,7 +609,7 @@ public sealed class SyncEngine : IDisposable
             opened = OpenSink(cfg, out string? openError);
             if (opened == null)
             {
-                RecordFailure(deviceId, openError ?? "无法打开输出设备");
+                RecordFailure(deviceId, openError ?? Loc.ErrCannotOpenOutput);
                 return false;
             }
 
@@ -674,7 +675,7 @@ public sealed class SyncEngine : IDisposable
                 catch (Exception ex)
                 {
                     RemoveSinkIfCurrent(deviceId, opened);
-                    RecordFailure(deviceId, "启动输出失败：" + DescribeError(ex));
+                    RecordFailure(deviceId, Loc.ErrStartOutput(DescribeError(ex)));
                     return false;
                 }
             }
@@ -792,7 +793,7 @@ public sealed class SyncEngine : IDisposable
         if (prefillError != null)
         {
             DisposeSinks(opened);
-            FinishPlayback(completed: false, error: "读取音源失败：" + prefillError.Message);
+            FinishPlayback(completed: false, error: Loc.ErrReadSource(prefillError.Message));
             return;
         }
 
@@ -812,7 +813,7 @@ public sealed class SyncEngine : IDisposable
             catch (Exception ex)
             {
                 RemoveSinkIfCurrent(sink.Config.DeviceId, sink);
-                RecordFailure(sink.Config.DeviceId, "启动输出失败：" + DescribeError(ex));
+                RecordFailure(sink.Config.DeviceId, Loc.ErrStartOutput(DescribeError(ex)));
                 DisposeSinkOutside(sink);
             }
         }
@@ -856,7 +857,7 @@ public sealed class SyncEngine : IDisposable
                 {
                     lock (_gate)
                     {
-                        _errors[cfg.DeviceId] = err ?? "无法打开输出设备";
+                        _errors[cfg.DeviceId] = err ?? Loc.ErrCannotOpenOutput;
                         _retryAfter[cfg.DeviceId] = Stopwatch.GetTimestamp() + RetryCooldownTicks;
                     }
                 }
@@ -913,7 +914,7 @@ public sealed class SyncEngine : IDisposable
             if (finishEnd)
             {
                 FinishPlayback(completed: feedError == null,
-                    error: feedError == null ? null : "播放中断：" + feedError);
+                    error: feedError == null ? null : Loc.ErrPlaybackInterrupted(feedError));
                 continue;
             }
 
@@ -1191,7 +1192,7 @@ public sealed class SyncEngine : IDisposable
                 device = enumerator.GetDevice(cfg.DeviceId);
             }
             if (device.State != DeviceState.Active)
-                throw new InvalidOperationException("设备当前不可用");
+                throw new InvalidOperationException(Loc.ErrDeviceUnavailable);
 
             int trimFrames = TrimToFrames(cfg.TrimMs);
             int targetFrames = BaseTargetFrames + trimFrames;

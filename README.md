@@ -4,7 +4,9 @@
 [![Release](https://img.shields.io/github/v/release/liuzilong1095/SpeakerSync)](https://github.com/liuzilong1095/SpeakerSync/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-58e3c1.svg)](LICENSE)
 
-自动识别当前设备已连接的所有扬声器，把同一份音频同步输出到全部已选扬声器上同时发声。支持播放过程中扬声器热插拔、逐设备延迟补偿、时钟漂移校正与**声道输出分配（立体声 / 左声道 / 右声道 / 单声道）**，不用 Windows 的「立体声混音」，也不依赖任何外部混音器驱动。
+**语言 / Language：** 简体中文 | [English](README.en.md)
+
+自动识别当前设备已连接的所有扬声器，把同一份音频同步输出到全部已选扬声器上同时发声。支持播放过程中扬声器热插拔、逐设备延迟补偿、时钟漂移校正、**声道输出分配（立体声 / 左声道 / 右声道 / 单声道）** 与 **中文 / English 界面实时切换**，不用 Windows 的「立体声混音」，也不依赖任何外部混音器驱动。
 
 ![声聚 SpeakerSync 界面](docs/screenshot.png)
 
@@ -20,11 +22,13 @@
 | 运行条件 | Windows 10 / 11（x64），已安装 [.NET 8 桌面运行时](https://dotnet.microsoft.com/download/dotnet/8.0) |
 | 源码构建 | `dotnet build SpeakerSync.sln -c Release`；`dotnet publish src/SpeakerSync.App/SpeakerSync.App.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish` |
 | 单元测试 | `dotnet test tests/SpeakerSync.Tests/SpeakerSync.Tests.csproj` |
-| 配置保存 | `%APPDATA%\SpeakerSync\settings.json`（音量、循环、自动纳入新设备、每个设备的选中/声道/延迟/增益/展开状态） |
+| 配置保存 | `%APPDATA%\SpeakerSync\settings.json`（界面语言、音量、循环、自动纳入新设备、每个设备的选中/声道/延迟/增益/展开状态） |
 
 使用流程：打开程序 → 在「输出扬声器」里确认要发声的设备（默认全部勾选）→ 选「音频文件 / 系统声音 / 测试音」→ 点播放。
 点设备卡片右上角「调节」展开后，可分别设置该扬声器的**声道输出**（立体声 / 左声道 / 右声道 / 单声道）、延迟补偿与音量微调；例如左音箱选「左声道」、右音箱选「右声道」，即可把立体声左右声道拆到两只音箱上播放，播放中切换立即生效。
 拖放音频文件到窗口任意位置也可直接载入并播放；空格播放/暂停，方向键快进/快退（±5 秒），`Esc` 停止。
+
+**界面语言（中文 / English）**：点击右上角「中文 | EN」分段按钮即可切换，全部界面文案（卡片状态、提示条、音源面板、文件对话框、设备分类与错误信息）立即刷新，无需重启、不会打断正在播放的音频；选择自动保存，首次启动默认跟随系统界面语言（中文系统 → 中文，其它 → English）。
 
 ---
 
@@ -129,17 +133,21 @@ SpeakerSync.sln
 ├── src/SpeakerSync.Core/            # 与界面无关的音频核心库（NAudio 2.2.1）
 │   ├── Audio/                       # PcmFormat、OutputChannelMode、PcmRingBuffer、SinkWaveProvider、StereoConvertSampleProvider
 │   ├── Devices/                     # DeviceService：WASAPI 端点枚举 + IMMNotificationClient
+│   ├── Localization/                # Loc：中英双语资源与运行时语言切换
 │   ├── Sources/                     # AudioFileSource、LoopbackSource、TestToneSource、IAudioSource
 │   └── Sync/                        # SyncEngine、EngineModels、NativeTiming
 ├── src/SpeakerSync.App/             # WinForms 深色主题界面
 │   ├── MainForm.cs / Theme.cs / AppSettings.cs
 │   └── Controls/                    # SourcePanel、DeviceListPanel、DeviceCard、TransportBar、SyncInfoPanel 等
-├── tests/SpeakerSync.Tests/         # xUnit 单元测试（24 项）
+├── tests/SpeakerSync.Tests/         # xUnit 单元测试（27 项）
+├── docs/                            # 界面截图（中文 screenshot.png / English screenshot-en.png）
+├── README.en.md                     # English documentation
 └── tools/SpeakerSync.Smoke/         # 真实音频设备命令行冒烟工具
 ```
 
 已完成的验证（本机 2 个真实渲染端点）：
-- `dotnet test`：24/24 通过（环形缓冲、重采样伺服、四种声道映射与实时切换、音源生成/解码、引擎配置与快照）。
+- `dotnet test`：27/27 通过（环形缓冲、重采样伺服、四种声道映射与实时切换、中英语言切换与本地化文案、音源生成/解码、引擎配置与快照）。
+- 界面实测：中文 / English 两套界面在文件、系统声音、测试音三种模式下的排版与截断检查，播放中实时切换语言不中断音频，语言偏好重启后保持。
 - 真实设备冒烟：测试音 + 播放中热移除、左/右声道分别输出到两台设备、音频文件暂停/恢复/定位/循环、44.1 kHz 文件自然结束、等待首台设备后热接入；两路输出缓冲稳定在 90–102 ms，欠载 0 帧，伺服校正收敛到 ±100 ppm 量级。
 - WASAPI Loopback 自测：捕获默认设备播放的 440 Hz 正弦波，峰值/RMS 稳定（peak=145, rms=102.4）。
 - 界面实测与 `Release` 单文件发布启动验证。

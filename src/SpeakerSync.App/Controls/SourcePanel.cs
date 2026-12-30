@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using SpeakerSync.Core.Localization;
 
 namespace SpeakerSync.App.Controls;
 
@@ -28,11 +29,18 @@ internal sealed class SourcePanel : DpiControl
     private bool _hoverDrop;
     private int _hoverTab = -1;
 
-    private static readonly (SourceMode Mode, string Label)[] Tabs =
+    private static readonly SourceMode[] TabModes =
     {
-        (SourceMode.File, "音频文件"),
-        (SourceMode.System, "系统声音"),
-        (SourceMode.TestTone, "测试音"),
+        SourceMode.File,
+        SourceMode.System,
+        SourceMode.TestTone,
+    };
+
+    private static string TabLabel(int index) => index switch
+    {
+        0 => Loc.TabFile,
+        1 => Loc.TabSystem,
+        _ => Loc.TabTestTone,
     };
 
     public SourcePanel()
@@ -98,7 +106,7 @@ internal sealed class SourcePanel : DpiControl
 
     private int HitTab(PointF p, float w)
     {
-        for (int i = 0; i < Tabs.Length; i++)
+        for (int i = 0; i < TabModes.Length; i++)
             if (TabRect(i, w).Contains(p)) return i;
         return -1;
     }
@@ -110,7 +118,7 @@ internal sealed class SourcePanel : DpiControl
         Theme.DrawRoundRect(g, new RectangleF(0.75f, 0.75f, w - 1.5f, h - 1.5f), 17.5f, Theme.Border, 1.1f);
 
         // 标题
-        Theme.DrawText(g, "音频来源", Theme.Font(17f, FontStyle.Bold), new RectangleF(Pad, 18f, 180f, 28f), Theme.Text);
+        Theme.DrawText(g, Loc.SourceTitle, Theme.Font(17f, FontStyle.Bold), new RectangleF(Pad, 18f, 220f, 28f), Theme.Text);
         Theme.DrawText(g, "INPUT", Theme.Font(10f, FontStyle.Bold), new RectangleF(w - Pad - 70f, 22f, 70f, 20f),
             Theme.TextFaint, StringAlignment.Far);
 
@@ -118,7 +126,7 @@ internal sealed class SourcePanel : DpiControl
         RectangleF tabs = TabsRect(w);
         Theme.FillRoundRect(g, tabs, 12f, Color.FromArgb(12, 19, 28));
         Theme.DrawRoundRect(g, new RectangleF(tabs.X + 0.6f, tabs.Y + 0.6f, tabs.Width - 1.2f, tabs.Height - 1.2f), 11.4f, Theme.BorderSoft, 1f);
-        for (int i = 0; i < Tabs.Length; i++)
+        for (int i = 0; i < TabModes.Length; i++)
         {
             RectangleF tr = TabRect(i, w);
             bool active = (int)_mode == i;
@@ -132,7 +140,7 @@ internal sealed class SourcePanel : DpiControl
             {
                 Theme.FillRoundRect(g, tr, 9f, Color.FromArgb(24, 36, 51));
             }
-            Theme.DrawText(g, Tabs[i].Label, Theme.Font(12.2f, active ? FontStyle.Bold : FontStyle.Regular), tr,
+            Theme.DrawText(g, TabLabel(i), Theme.Font(12.2f, active ? FontStyle.Bold : FontStyle.Regular), tr,
                 active ? Theme.Accent : hover ? Theme.Text : Theme.TextSecondary, StringAlignment.Center);
         }
 
@@ -167,11 +175,11 @@ internal sealed class SourcePanel : DpiControl
             Theme.DrawCircle(g, cx, iconCy, 25f, Theme.Alpha(Theme.Accent, _dragHover ? 46 : 28));
             Theme.DrawRing(g, cx, iconCy, 25f, Theme.Alpha(Theme.Accent, _dragHover ? 120 : 64), 1.2f);
             Theme.DrawUploadIcon(g, cx, iconCy, 22f, Theme.Accent);
-            Theme.DrawText(g, _dragHover ? "松开鼠标即可载入" : "点击选择或拖入音频文件", Theme.Font(14.5f, FontStyle.Bold),
+            Theme.DrawText(g, _dragHover ? Loc.DropRelease : Loc.DropIdle, Theme.Font(14.5f, FontStyle.Bold),
                 new RectangleF(zone.X + 12f, zone.Y + 82f, zone.Width - 24f, 24f), Theme.Text, StringAlignment.Center);
             Theme.DrawText(g, "WAV · MP3 · FLAC · M4A · AAC · WMA · AIFF", Theme.Font(11f),
                 new RectangleF(zone.X + 10f, zone.Y + 110f, zone.Width - 20f, 18f), Theme.TextMuted, StringAlignment.Center);
-            Theme.DrawText(g, "也可以把文件拖到窗口任意位置", Theme.Font(10.8f),
+            Theme.DrawText(g, Loc.DropAnywhere, Theme.Font(10.8f),
                 new RectangleF(zone.X + 10f, zone.Y + 134f, zone.Width - 20f, 18f), Theme.TextFaint, StringAlignment.Center);
         }
         else
@@ -195,15 +203,13 @@ internal sealed class SourcePanel : DpiControl
             Theme.DrawRoundRect(g, new RectangleF(badge.X + 0.5f, badge.Y + 0.5f, badge.Width - 1f, badge.Height - 1f), 7.5f, Theme.Alpha(Theme.Accent, 60), 1f);
             Theme.DrawText(g, _fileInfo.DurationText, Theme.Font(11.5f, FontStyle.Bold), badge, Theme.Accent, StringAlignment.Center);
 
-            Theme.DrawText(g, "点击更换文件 · 直接拖入新文件可替换", Theme.Font(10.6f),
+            Theme.DrawText(g, Loc.FileReplaceHint, Theme.Font(10.6f),
                 new RectangleF(zone.X + 18f, infoY + 48f, zone.Width - 36f, 18f), Theme.TextFaint);
         }
 
         float hintY = ContentY + 174f + 18f;
-        DrawHintRow(g, Pad, hintY, w - Pad * 2f, Theme.Accent,
-            "文件会先解码为 48 kHz / 16-bit / 立体声，再同步分发给全部已选扬声器。");
-        DrawHintRow(g, Pad, hintY + 42f, w - Pad * 2f, Theme.TextMuted,
-            "播放中接入或拔出扬声器不会打断其它设备，新设备会从当前进度无缝汇入。");
+        DrawHintRow(g, Pad, hintY, w - Pad * 2f, Theme.Accent, Loc.FileHintDecoded);
+        DrawHintRow(g, Pad, hintY + 42f, w - Pad * 2f, Theme.TextMuted, Loc.FileHintHotPlug);
     }
 
     private static void DrawWaveform(Graphics g, RectangleF rect, string seed)
@@ -237,17 +243,17 @@ internal sealed class SourcePanel : DpiControl
         Theme.DrawRoundRect(g, new RectangleF(tile.X + 0.5f, tile.Y + 0.5f, tile.Width - 1f, tile.Height - 1f), 11.5f, Theme.Alpha(Theme.AccentBlue, 58), 1f);
         DrawLoopbackGlyph(g, tile.X + 23f, tile.Y + 23f, Theme.AccentBlue);
 
-        Theme.DrawText(g, "系统声音回环", Theme.Font(14.5f, FontStyle.Bold), new RectangleF(top.X + 72f, top.Y + 12f, top.Width - 84f, 22f), Theme.Text);
-        Theme.DrawWrappedText(g, "捕获电脑正在播放的声音，实时同步到其它扬声器。", Theme.Font(11.3f),
+        Theme.DrawText(g, Loc.SystemLoopbackTitle, Theme.Font(14.5f, FontStyle.Bold), new RectangleF(top.X + 72f, top.Y + 12f, top.Width - 84f, 22f), Theme.Text);
+        Theme.DrawWrappedText(g, Loc.SystemLoopbackDesc, Theme.Font(11.3f),
             new RectangleF(top.X + 72f, top.Y + 36f, top.Width - 84f, 42f), Theme.TextMuted, 17f, 2);
 
         // 捕获端信息
         var cap = new RectangleF(Pad, ContentY + 102f, w - Pad * 2f, 64f);
         Theme.FillRoundRect(g, cap, 12f, Color.FromArgb(16, 26, 38));
         Theme.DrawRoundRect(g, new RectangleF(cap.X + 0.6f, cap.Y + 0.6f, cap.Width - 1.2f, cap.Height - 1.2f), 11.4f, Theme.Border, 1f);
-        Theme.DrawText(g, "捕获端（默认播放设备）", Theme.Font(10.5f), new RectangleF(cap.X + 16f, cap.Y + 8f, cap.Width - 32f, 18f), Theme.TextMuted);
+        Theme.DrawText(g, Loc.CaptureSourceLabel, Theme.Font(10.5f), new RectangleF(cap.X + 16f, cap.Y + 8f, cap.Width - 32f, 18f), Theme.TextMuted);
         Theme.DrawCircle(g, cap.X + 20f, cap.Y + 41f, 3.4f, _captureAvailable ? Theme.AccentBlue : Theme.Danger);
-        Theme.DrawText(g, _captureAvailable ? (_captureName ?? "未命名设备") : "未找到可用的默认播放设备",
+        Theme.DrawText(g, _captureAvailable ? (_captureName ?? Loc.UnnamedDevice) : Loc.NoDefaultPlaybackDevice,
             Theme.Font(12.4f, FontStyle.Bold), new RectangleF(cap.X + 31f, cap.Y + 30f, cap.Width - 46f, 24f),
             _captureAvailable ? Theme.Text : Theme.Danger);
 
@@ -256,11 +262,10 @@ internal sealed class SourcePanel : DpiControl
         Theme.FillRoundRect(g, warn, 12f, Theme.Alpha(Theme.Warning, 16));
         Theme.DrawRoundRect(g, new RectangleF(warn.X + 0.6f, warn.Y + 0.6f, warn.Width - 1.2f, warn.Height - 1.2f), 11.4f, Theme.Alpha(Theme.Warning, 52), 1f);
         DrawWarningGlyph(g, warn.X + 23f, warn.Y + 21f, Theme.Warning);
-        Theme.DrawWrappedText(g, "捕获端会被自动跳过，避免把声音再次送回默认扬声器形成回授。", Theme.Font(11.2f),
+        Theme.DrawWrappedText(g, Loc.FeedbackWarning, Theme.Font(11.2f),
             new RectangleF(warn.X + 42f, warn.Y + 11f, warn.Width - 56f, 44f), Color.FromArgb(232, 201, 154), 17f, 3);
 
-        DrawHintRow(g, Pad, ContentY + 256f, w - Pad * 2f, Theme.TextMuted,
-            "使用 WASAPI Loopback 捕获系统混音；切换默认输出设备时会自动重新连接捕获。");
+        DrawHintRow(g, Pad, ContentY + 256f, w - Pad * 2f, Theme.TextMuted, Loc.SystemHint);
     }
 
     private void DrawTestToneMode(Graphics g, float w, float h)
@@ -303,17 +308,17 @@ internal sealed class SourcePanel : DpiControl
 
         // 频率标签
         Theme.DrawText(g, "440 Hz", Theme.Font(11.5f, FontStyle.Bold), new RectangleF(box.X + 14f, box.Y + 10f, 80f, 20f), Theme.Alpha(Theme.Accent, 220));
-        Theme.DrawText(g, _isPlaying ? "播放中" : "待播放", Theme.Font(10.5f), new RectangleF(box.Right - 74f, box.Y + 10f, 60f, 20f),
+        Theme.DrawText(g, _isPlaying ? Loc.TestTonePlaying : Loc.TestToneIdle, Theme.Font(10.5f), new RectangleF(box.Right - 90f, box.Y + 10f, 76f, 20f),
             _isPlaying ? Theme.Accent : Theme.TextFaint, StringAlignment.Far);
 
-        Theme.DrawText(g, "440 Hz 立体声测试音", Theme.Font(15f, FontStyle.Bold), new RectangleF(Pad + 2f, ContentY + 124f, w - Pad * 2f - 4f, 24f), Theme.Text);
-        Theme.DrawWrappedText(g, "持续正弦波，用于快速检查每台扬声器是否同步出声、有无明显延迟。", Theme.Font(11.4f),
+        Theme.DrawText(g, Loc.TestToneTitle, Theme.Font(15f, FontStyle.Bold), new RectangleF(Pad + 2f, ContentY + 124f, w - Pad * 2f - 4f, 24f), Theme.Text);
+        Theme.DrawWrappedText(g, Loc.TestToneDesc, Theme.Font(11.4f),
             new RectangleF(Pad + 2f, ContentY + 150f, w - Pad * 2f - 4f, 40f), Theme.TextMuted, 17.5f, 2);
 
         // 规格标签
         float chipX = Pad + 2f;
         float chipY = ContentY + 198f;
-        foreach (string chip in new[] { "48 kHz", "16-bit", "立体声", "−13 dBFS" })
+        foreach (string chip in new[] { "48 kHz", "16-bit", Loc.ChipStereo, "−13 dBFS" })
         {
             float cw = Theme.MeasureWidth(g, chip, Theme.Font(10.8f, FontStyle.Bold)) + 18f;
             var r = new RectangleF(chipX, chipY, cw, 24f);
@@ -323,8 +328,7 @@ internal sealed class SourcePanel : DpiControl
             chipX += cw + 7f;
         }
 
-        DrawHintRow(g, Pad + 2f, ContentY + 240f, w - Pad * 2f - 4f, Theme.TextMuted,
-            "若蓝牙音箱明显慢半拍，可在其卡片中增加延迟补偿。");
+        DrawHintRow(g, Pad + 2f, ContentY + 240f, w - Pad * 2f - 4f, Theme.TextMuted, Loc.TestToneHint);
     }
 
     private static void DrawLoopbackGlyph(Graphics g, float cx, float cy, Color color)
@@ -407,7 +411,7 @@ internal sealed class SourcePanel : DpiControl
         int tab = HitTab(p, w);
         if (tab >= 0)
         {
-            SourceMode mode = Tabs[tab].Mode;
+            SourceMode mode = TabModes[tab];
             if (mode != _mode)
             {
                 _mode = mode;

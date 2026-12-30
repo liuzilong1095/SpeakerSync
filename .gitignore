@@ -18,7 +18,8 @@ TestResults/
 # 冒烟工具测试音频（可用任意 WAV 代替，或按 README 生成）
 tools/SpeakerSync.Smoke/assets/
 
-# 系统文件
+# 系统文件 / 预览产物
+*.miora
 Thumbs.db
 Desktop.ini
 .DS_Store

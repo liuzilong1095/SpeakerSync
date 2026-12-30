@@ -162,13 +162,19 @@ internal static class Theme
 
         var current = new System.Text.StringBuilder();
         bool truncated = false;
+
+        void FlushLine()
+        {
+            lines.Add(current.ToString().TrimEnd());
+            current.Clear();
+        }
+
         foreach (char ch in text)
         {
             if (ch == '\r') continue;
             if (ch == '\n')
             {
-                lines.Add(current.ToString());
-                current.Clear();
+                FlushLine();
                 if (lines.Count >= maxLines)
                 {
                     truncated = true;
@@ -176,39 +182,67 @@ internal static class Theme
                 }
                 continue;
             }
+            if (current.Length == 0 && ch == ' ') continue; // 行首不保留空格
 
             current.Append(ch);
-            if (current.Length > 1 &&
-                g.MeasureString(current.ToString(), font, 10000, StringFormat.GenericTypographic).Width > maxWidth)
+            if (current.Length > 1 && MeasureWidth(g, current.ToString(), font) > maxWidth)
             {
-                current.Length--;
-                lines.Add(current.ToString());
-                current.Clear();
-                if (lines.Count >= maxLines)
+                current.Length--; // 先去掉溢出的字符
+                char overflow = ch;
+                int breakAt = -1;
+
+                // 英文等以空格分词的语言：优先在最近的空格处换行，避免把单词拆成两半
+                if (overflow != ' ' && !IsCjk(overflow))
                 {
-                    truncated = true;
-                    break;
+                    string line = current.ToString();
+                    int sp = line.LastIndexOf(' ');
+                    if (sp > 0 && sp >= line.Length / 2) breakAt = sp;
                 }
-                current.Append(ch);
+
+                if (breakAt > 0)
+                {
+                    string rest = current.ToString(breakAt + 1, current.Length - breakAt - 1);
+                    current.Length = breakAt;
+                    FlushLine();
+                    if (lines.Count >= maxLines)
+                    {
+                        truncated = true;
+                        break;
+                    }
+                    current.Append(rest);
+                    current.Append(overflow);
+                }
+                else
+                {
+                    FlushLine();
+                    if (lines.Count >= maxLines)
+                    {
+                        truncated = true;
+                        break;
+                    }
+                    current.Append(overflow);
+                }
             }
         }
 
         if (!truncated && current.Length > 0)
         {
-            if (lines.Count < maxLines) lines.Add(current.ToString());
+            if (lines.Count < maxLines) lines.Add(current.ToString().TrimEnd());
             else truncated = true;
         }
 
         if (truncated && lines.Count > 0)
         {
             string last = lines[^1];
-            while (last.Length > 1 &&
-                   g.MeasureString(last + "…", font, 10000, StringFormat.GenericTypographic).Width > maxWidth)
+            while (last.Length > 1 && MeasureWidth(g, last + "…", font) > maxWidth)
                 last = last[..^1];
-            lines[^1] = last + "…";
+            lines[^1] = last.TrimEnd() + "…";
         }
         return lines;
     }
+
+    /// <summary>是否为中日韩文字或全角标点（这些字符可以逐字换行）。</summary>
+    private static bool IsCjk(char ch) => ch >= 0x2E80;
 
     public static float MeasureWidth(Graphics g, string text, Font font)
         => g.MeasureString(text, font, 10000, StringFormat.GenericTypographic).Width;

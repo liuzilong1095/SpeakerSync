@@ -16,7 +16,7 @@ public sealed class StereoConvertSampleProvider : ISampleProvider
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _sourceChannels = source.WaveFormat.Channels;
-        if (_sourceChannels <= 0) throw new ArgumentException("声道数无效。", nameof(source));
+        if (_sourceChannels <= 0) throw new ArgumentException(Localization.Loc.ErrInvalidChannels, nameof(source));
         WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(source.WaveFormat.SampleRate, 2);
     }
 
